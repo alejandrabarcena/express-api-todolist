@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ToDoList API</title>
+  <style>
+    body { font-family: system-ui, Arial; max-width: 720px; margin: 40px auto; }
+    header { display:flex; gap:8px; }
+    input { flex:1; padding:10px; }
+    button { padding:10px 14px; cursor:pointer; }
+    ul { padding:0; list-style:none; margin-top:20px; }
+    li { display:flex; justify-content:space-between; gap:12px; padding:10px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; }
+    .row { display:flex; gap:8px; align-items:center; }
+  </style>
+</head>
+<body>
+  <h1>Mi ToDoList</h1>
+
+  <header>
+    <input id="title" placeholder="Escribe una tarea" />
+    <button id="addBtn">Agregar</button>
+    <button id="refreshBtn">Refrescar</button>
+  </header>
+
+  <ul id="list"></ul>
+
+  <script>
+    const $title = document.getElementById('title');
+    const $list = document.getElementById('list');
+    const $add = document.getElementById('addBtn');
+    const $refresh = document.getElementById('refreshBtn');
+
+    async function loadTodos() {
+      const res = await fetch('/todos');
+      const todos = await res.json();
+      $list.innerHTML = '';
+      todos.forEach(t => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <div class="row">
+            <input type="checkbox" ${t.completed ? 'checked' : ''} data-id="${t.id}" class="toggle">
+            <span>${t.title}</span>
+          </div>
+          <div class="row">
+            <button class="del" data-id="${t.id}">🗑️</button>
+          </div>`;
+        $list.appendChild(li);
+      });
+    }
+
+    async function addTodo() {
+      const title = $title.value.trim();
+      if (!title) { alert('Escribe un título'); return; }
+      const res = await fetch('/todos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      if (!res.ok) { alert('Error al agregar'); return; }
+      $title.value = '';
+      await loadTodos();
+    }
+
+    $list.addEventListener('click', async (e) => {
+      if (e.target.classList.contains('del')) {
+        const id = e.target.dataset.id;
+        await fetch(`/todos/${id}`, { method: 'DELETE' });
+        await loadTodos();
+      }
+    });
+
+    $list.addEventListener('change', async (e) => {
+      if (e.target.classList.contains('toggle')) {
+        const id = e.target.dataset.id;
+        const completed = e.target.checked;
+        await fetch(`/todos/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ completed })
+        });
+      }
+    });
+
+    $add.addEventListener('click', addTodo);
+    $refresh.addEventListener('click', loadTodos);
+    $title.addEventListener('keydown', e => e.key === 'Enter' && addTodo());
+
+    loadTodos();
+  </script>
+</body>
+</html>
